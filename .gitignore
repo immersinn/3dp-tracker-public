@@ -1,0 +1,43 @@
+# Data directory — large binaries, not for git
+data/
+
+# Scratch/temp working files — not for git
+tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+dist/
+.ruff_cache/
+.pytest_cache/
+
+# Test coverage
+.coverage
+htmlcov/
+coverage.xml
+
+# Node / frontend
+node_modules/
+dist/
+.env
+frontend/dist/
+
+# Secrets
+env-configs/.env
+*.db
+
+# OS
+.DS_Store
+
+# Planning
+openspec/scratch.md
+
+# Logs
+*.log
+tools/logs/
+
+# symlinked skills
+.claude/skills
+.claude/settings.local.json

@@ -1,0 +1,38 @@
+services:
+  api:
+    build:
+      context: ./print-lineage
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./print-lineage/src:/app/src
+      - ./print-lineage/scripts:/app/scripts
+      - ../data:/data
+      - ./logs/api:/logs/api
+    env_file:
+      - .env
+    environment:
+      - LINEAGE_DB=${LINEAGE_DB:-/data/lineage.db}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_DIR=${LOG_DIR:-/logs/api}
+
+  ui:
+    build:
+      context: ./print-lineage-ui
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./print-lineage-ui/src:/app/src
+      - ./print-lineage-ui/index.html:/app/index.html
+      - ./print-lineage-ui/vite.config.ts:/app/vite.config.ts
+      - ./print-lineage-ui/tailwind.config.js:/app/tailwind.config.js
+      - ./print-lineage-ui/postcss.config.js:/app/postcss.config.js
+      - ./logs/ui:/logs/ui
+    env_file:
+      - .env
+    environment:
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000}
+      - LOG_DIR=${LOG_DIR_UI:-/logs/ui}
+    depends_on:
+      - api

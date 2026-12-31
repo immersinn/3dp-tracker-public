@@ -1,0 +1,8 @@
+*.db
+node_modules/
+.env
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+*.egg-info/

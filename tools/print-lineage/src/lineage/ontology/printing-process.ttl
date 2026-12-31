@@ -1,0 +1,613 @@
+@prefix :        <https://schemas.3dp-tracker.dev/ontology/printing-process#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+
+#################################################################
+#  Printing Process Ontology (MVP)
+#
+#  Companion to docs/data-model.md and docs/workflows.md.
+#  See docs/ontology-creation-instructions-001.md for the request
+#  this file answers.
+#
+#  Two layers, on purpose:
+#
+#   1. Process layer  - generic, reusable concepts for "make a
+#      thing via a planned, decomposed, resourced process":
+#      MakeProject, MakeTarget, PlanArtifact, ExecutionStep, Resource,
+#      Artifact, State, Constraint, and the relations between
+#      them. This layer does not depend on print-lineage at all.
+#
+#   2. Domain-alignment layer - maps the concrete node/edge types
+#      already implemented in print-lineage (Project, BuildPart,
+#      PlannedBoard, CADFile, SlicedFile, GCodeFile, Print, ...;
+#      see docs/data-model.md) onto the process layer, so this
+#      ontology is a real description of the running system, not
+#      just an abstract exercise.
+#
+#  The process layer reuses W3C PROV-O (prov:Entity / Activity /
+#  Agent and friends) as its upper structure, because print-lineage
+#  is fundamentally a provenance/lineage system already - PROV-O
+#  gives standard, tool-supported semantics for "produced by",
+#  "used", "associated with" for free instead of reinventing them.
+#
+#  Scope is deliberately minimal-viable per the request: enough
+#  classes/properties to represent the described process faithfully
+#  and to attach to the real data model, with explicit "future
+#  expansion" notes (marked FUTURE) rather than speculative axioms.
+#################################################################
+
+<https://schemas.3dp-tracker.dev/ontology/printing-process>
+    a owl:Ontology ;
+    owl:versionInfo "0.4.0" ;
+    dcterms:title "3dp-tracker Printing Process Ontology" ;
+    dcterms:description "Minimal-viable ontology of the additive-manufacturing planning/execution process, aligned to the print-lineage data model." ;
+    dcterms:created "2026-09-25"^^xsd:date ;
+    owl:imports prov: .
+
+#################################################################
+### 1. Process layer - core classes
+#################################################################
+
+### 1.1 The project and its intended outcome
+
+:MakeProject
+    a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "Make Project" ;
+    rdfs:comment "An organizational record for a managed make effort. A MakeProject organizes plans and identifies intended MakeTargets, but is not itself something being produced." .
+
+:MakeTarget
+    a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "Make Target" ;
+    rdfs:comment "An intended object or product that is the goal of a make process and for which a PlanArtifact is created. A MakeTarget describes what is intended; execution steps produce its physical realization as Artifacts." .
+
+:Product
+    a owl:Class ;
+    rdfs:subClassOf :MakeTarget ;
+    rdfs:label "Product" ;
+    rdfs:comment "A complete intended result of a make process, potentially composed of subordinate MakeTargets such as BuildParts. FUTURE: not yet backed by a concrete print-lineage node type." .
+
+### 1.2 The plan and its decomposition into steps
+
+:PlanArtifact
+    a owl:Class ;
+    rdfs:subClassOf prov:Plan, prov:Entity ;
+    rdfs:label "Plan Artifact" ;
+    rdfs:comment "A record specifying how a MakeTarget is to be produced: what steps are required, in what order, and what each step needs. Decomposes into ExecutionSteps. Aligns with prov:Plan." .
+
+:ExecutionStep
+    a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "Execution Step" ;
+    rdfs:comment "A discrete unit of work (task) carried out to advance a PlanArtifact toward realizing a MakeTarget. Consumes Inputs, produces Outputs, is assigned to a Resource, and passes through States." .
+
+:SourceStep
+    a owl:Class ;
+    rdfs:subClassOf :ExecutionStep ;
+    rdfs:label "Source Step" ;
+    rdfs:comment "Acquiring or authoring a design (e.g. downloading/creating a CAD source)." .
+
+:SliceStep
+    a owl:Class ;
+    rdfs:subClassOf :ExecutionStep ;
+    rdfs:label "Slice Step" ;
+    rdfs:comment "Converting a design (CAD) into a slicer project." .
+
+:ExportStep
+    a owl:Class ;
+    rdfs:subClassOf :ExecutionStep ;
+    rdfs:label "Export Step" ;
+    rdfs:comment "Producing a printer-ready output (G-code) from a slicer project." .
+
+:PrintStep
+    a owl:Class ;
+    rdfs:subClassOf :ExecutionStep ;
+    rdfs:label "Print Step" ;
+    rdfs:comment "Physically executing a printer-ready output on a machine." .
+
+:AssembleStep
+    a owl:Class ;
+    rdfs:subClassOf :ExecutionStep ;
+    rdfs:label "Assemble Step" ;
+    rdfs:comment "Combining printed parts and other components (fasteners, adhesives, etc.) into a physical realization of a MakeTarget. FUTURE: not yet backed by a concrete node/edge type in print-lineage (see section 3); modeled here per the request as a first-class organizational concept for future implementation." .
+
+### 1.3 Who/what carries out a step
+
+:Resource
+    a owl:Class ;
+    rdfs:subClassOf prov:Agent ;
+    rdfs:label "Resource" ;
+    rdfs:comment "A machine or person an ExecutionStep is assigned to for execution. FUTURE: printers/personnel currently exist only as free-text meta fields (e.g. GCodeFile.meta.printer, Print.meta.printer) rather than first-class nodes; this class is the target shape for promoting them." .
+
+:Machine
+    a owl:Class ;
+    rdfs:subClassOf :Resource ;
+    rdfs:label "Machine" ;
+    rdfs:comment "A physical piece of equipment, e.g. a 3D printer." .
+
+:Personnel
+    a owl:Class ;
+    rdfs:subClassOf :Resource ;
+    rdfs:label "Personnel" ;
+    rdfs:comment "A person who performs or supervises an ExecutionStep, e.g. the person doing assembly." .
+
+### 1.4 What is consumed/produced
+
+:Artifact
+    a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "Artifact" ;
+    rdfs:comment "Any physical material, digital file, or other informational object produced or consumed while realizing a MakeTarget. 'Input' and 'Output' are not separate subclasses here - they are the contextual role an Artifact plays relative to a given ExecutionStep (see hasInput/hasOutput). An Artifact can be someone else's Output and this step's Input." .
+
+:DigitalArtifact
+    a owl:Class ;
+    rdfs:subClassOf :Artifact ;
+    rdfs:label "Digital Artifact" ;
+    rdfs:comment "A file or other digital object: design files, slicer projects, G-code, documents." .
+
+:PhysicalArtifact
+    a owl:Class ;
+    rdfs:subClassOf :Artifact ;
+    rdfs:label "Physical Artifact" ;
+    rdfs:comment "A tangible material or object: filament, printed parts, fasteners, adhesives." .
+
+:Material
+    a owl:Class ;
+    rdfs:subClassOf :PhysicalArtifact ;
+    rdfs:label "Material" ;
+    rdfs:comment "Raw or consumable physical material used as an input to a step, e.g. filament." .
+
+:Component
+    a owl:Class ;
+    rdfs:subClassOf :PhysicalArtifact ;
+    rdfs:label "Component" ;
+    rdfs:comment "A discrete physical piece combined with others during an AssembleStep. FUTURE: see AssembleStep - not yet a concrete node type." .
+
+:PrintedPart
+    a owl:Class ;
+    rdfs:subClassOf :Component ;
+    rdfs:label "Printed Part" ;
+    rdfs:comment "A component that is itself the physical Output of a PrintStep, later consumed as an input Component of an AssembleStep." .
+
+:Fastener
+    a owl:Class ;
+    rdfs:subClassOf :Component ;
+    rdfs:label "Fastener" ;
+    rdfs:comment "A screw, bolt, pin, or similar mechanical fastening component." .
+
+:Adhesive
+    a owl:Class ;
+    rdfs:subClassOf :Component ;
+    rdfs:label "Adhesive" ;
+    rdfs:comment "Glue or other bonding agent used during assembly." .
+
+:InstructionArtifact
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "Instruction Artifact" ;
+    rdfs:comment "A document that guides execution of one or more ExecutionSteps (e.g. assembly instructions), rather than being consumed by them. Associated to a step via guidedBy." .
+
+### 1.5 Status tracking
+
+:State
+    a owl:Class ;
+    rdfs:label "State" ;
+    rdfs:comment "A status value a MakeProject, MakeTarget, or ExecutionStep can be in. Modeled as an open set of individuals (not a closed owl:oneOf) so new states can be added without revising this ontology. See hasState." .
+
+:PlanFulfillmentState
+    a owl:Class ;
+    rdfs:subClassOf :State ;
+    rdfs:label "Plan Fulfillment State" ;
+    rdfs:comment "A query-time state describing whether a PlanArtifact has no associated execution attempt, has attempts that do not meet its completion invariant, or has a qualifying successful completion. These states are derived and are not persisted as mutable instance data." .
+
+:Pending      a :State, owl:NamedIndividual ; rdfs:label "Pending" .
+:Planned      a :State, owl:NamedIndividual ; rdfs:label "Planned" ;
+    rdfs:comment "Aligns with Project.meta.status = 'planned'; distinct from generic Pending." .
+:InProgress   a :State, owl:NamedIndividual ; rdfs:label "In Progress" .
+:Blocked      a :State, owl:NamedIndividual ; rdfs:label "Blocked" .
+:Paused       a :State, owl:NamedIndividual ; rdfs:label "Paused" .
+:Completed    a :State, owl:NamedIndividual ; rdfs:label "Completed" .
+:Failed       a :State, owl:NamedIndividual ; rdfs:label "Failed" ;
+    rdfs:comment "Aligns with Print.meta.result = 'fail'." .
+:Partial      a :State, owl:NamedIndividual ; rdfs:label "Partial" ;
+    rdfs:comment "Aligns with Print.meta.result = 'partial'." .
+:Success      a :State, owl:NamedIndividual ; rdfs:label "Success" ;
+    rdfs:comment "Aligns with Print.meta.result = 'success'; treat as a PrintStep-specific synonym of Completed." .
+
+:Unstarted    a :PlanFulfillmentState, owl:NamedIndividual ; rdfs:label "Unstarted" ;
+    rdfs:comment "No Print attempt is associated with the PlanArtifact." .
+:Attempted    a :PlanFulfillmentState, owl:NamedIndividual ; rdfs:label "Attempted" ;
+    rdfs:comment "One or more Print attempts are associated with the PlanArtifact, but none meets its completion invariant." .
+:Satisfied    a :PlanFulfillmentState, owl:NamedIndividual ; rdfs:label "Satisfied" ;
+    rdfs:comment "At least one associated Print meets the PlanArtifact's completion invariant." .
+
+### 1.6 Constraints (lightweight placeholder)
+
+:Constraint
+    a owl:Class ;
+    rdfs:label "Constraint" ;
+    rdfs:comment "A restriction on an ExecutionStep, Artifact, or Resource (e.g. resource availability, input compatibility). FUTURE: kept intentionally unstructured (free-text) for this MVP pass; formalizing constraint logic (e.g. via SHACL shapes or a rule language) is future work." .
+
+#################################################################
+### 2. Process layer - relationships
+#################################################################
+
+### 2.1 Lineage vs. organizational grouping
+#
+# Mirrors the distinction already drawn in docs/data-model.md between
+# edges followed by lineage traversal ("this was produced from that")
+# and edges that are purely organizational/planning structure. Left
+# without declared domain/range - these exist only to group the
+# concrete properties below via rdfs:subPropertyOf.
+
+:lineageRelation
+    a owl:ObjectProperty ;
+    rdfs:label "lineage relation" ;
+    rdfs:comment "Super-property of derivation/provenance relations followed by lineage traversal." .
+
+:organizationalRelation
+    a owl:ObjectProperty ;
+    rdfs:label "organizational relation" ;
+    rdfs:comment "Super-property of grouping, reference, and plan-structure relations NOT followed by lineage traversal." .
+
+### 2.2 Plan <-> thing-to-be-made
+
+:plannedFor
+    a owl:ObjectProperty ;
+    rdfs:domain :PlanArtifact ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( :MakeProject :MakeTarget ) ] ;
+    rdfs:label "planned for" ;
+    rdfs:comment "A PlanArtifact is created for a MakeProject or MakeTarget." .
+
+:hasPlanStep
+    a owl:ObjectProperty ;
+    owl:inverseOf :plannedFor ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :MakeProject :MakeTarget ) ] ;
+    rdfs:range :PlanArtifact ;
+    rdfs:label "has plan step" ;
+    rdfs:comment "A MakeProject or MakeTarget has an associated PlanArtifact (e.g. a required planned step, or a named grouping of planned outputs)." .
+
+### 2.3 Plan decomposition and step dependency/assignment
+
+:decomposesInto
+    a owl:ObjectProperty ;
+    rdfs:domain :PlanArtifact ;
+    rdfs:range :ExecutionStep ;
+    rdfs:label "decomposes into" ;
+    rdfs:comment "A PlanArtifact breaks down into the ExecutionSteps needed to carry it out. FUTURE: not yet instantiated by a concrete print-lineage edge (today PlannedBoard *is* the plan step, satisfied by a Print - see satisfiesPlan); reserved for representing multi-step plans explicitly." .
+
+:dependsOn
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasInformedBy ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range :ExecutionStep ;
+    rdfs:label "depends on" ;
+    rdfs:comment "An ExecutionStep cannot start until another has completed. FUTURE: not yet tracked explicitly in print-lineage (sequencing today is only the ordinal PlannedBoard.sequence within a part); reserved for cross-step dependency graphs." .
+
+:assignedTo
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasAssociatedWith ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range :Resource ;
+    rdfs:label "assigned to" ;
+    rdfs:comment "An ExecutionStep is assigned to a Resource (machine or person) for execution. FUTURE: see Resource - Resources aren't first-class nodes yet." .
+
+### 2.4 Inputs and outputs
+
+:hasInput
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range :Artifact ;
+    rdfs:label "has input" ;
+    rdfs:comment "An Artifact consumed by an ExecutionStep." .
+
+:hasOutput
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf [ owl:inverseOf prov:wasGeneratedBy ] ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range :Artifact ;
+    rdfs:label "has output" ;
+    rdfs:comment "An Artifact produced by an ExecutionStep." .
+
+:hasComponent
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :hasInput ;
+    rdfs:domain :AssembleStep ;
+    rdfs:range :Component ;
+    rdfs:label "has component" ;
+    rdfs:comment "An AssembleStep's specific input Components (printed parts, fasteners, adhesives, ...)." .
+
+:guidedBy
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :hasInput ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range :InstructionArtifact ;
+    rdfs:label "guided by" ;
+    rdfs:comment "An ExecutionStep is guided by an InstructionArtifact (e.g. an AssembleStep guided by an assembly guide) rather than consuming it as material." .
+
+### 2.5 Status and constraints
+
+:hasState
+    a owl:ObjectProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :MakeProject :MakeTarget :ExecutionStep ) ] ;
+    rdfs:range :State ;
+    rdfs:label "has state" ;
+    rdfs:comment "The current State of a MakeProject, MakeTarget, or ExecutionStep." .
+
+:hasFulfillmentState
+    a owl:ObjectProperty ;
+    rdfs:domain :PlanArtifact ;
+    rdfs:range :PlanFulfillmentState ;
+    rdfs:label "has fulfillment state" ;
+    rdfs:comment "The query-time PlanFulfillmentState derived for a PlanArtifact from its concrete execution-attempt evidence. The application does not persist this relation." .
+
+:hasConstraint
+    a owl:ObjectProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :ExecutionStep :Artifact :Resource ) ] ;
+    rdfs:range :Constraint ;
+    rdfs:label "has constraint" ;
+    rdfs:comment "Attaches a Constraint to an ExecutionStep, Artifact, or Resource." .
+
+### 2.6 Illustrative datatype properties
+
+:sequenceIndex
+    a owl:DatatypeProperty ;
+    rdfs:domain :PlanArtifact ;
+    rdfs:range xsd:integer ;
+    rdfs:label "sequence index" ;
+    rdfs:comment "Ordinal position within an ordered set of plan steps (e.g. PlannedBoard.sequence within a BuildPart)." .
+
+:estimatedDurationSeconds
+    a owl:DatatypeProperty ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range xsd:integer ;
+    rdfs:label "estimated duration (s)" .
+
+:actualDurationSeconds
+    a owl:DatatypeProperty ;
+    rdfs:domain :ExecutionStep ;
+    rdfs:range xsd:integer ;
+    rdfs:label "actual duration (s)" .
+
+:constraintExpression
+    a owl:DatatypeProperty ;
+    rdfs:domain :Constraint ;
+    rdfs:range xsd:string ;
+    rdfs:label "constraint expression" ;
+    rdfs:comment "Free-text placeholder for a constraint's condition. FUTURE: replace/augment with a formal expression language once constraint logic is designed." .
+
+#################################################################
+### 3. Domain-alignment layer - print-lineage node types
+###
+### Each class below is a subclass of a process-layer class above.
+### rdfs:comment quotes the description from docs/data-model.md so
+### this file stays traceable to the source of truth.
+#################################################################
+
+:Project
+    a owl:Class ;
+    rdfs:subClassOf :MakeProject ;
+    rdfs:label "Project" ;
+    rdfs:comment "Top-level organizational record for a build (e.g. 'RC Car Body Kit'). print-lineage node type." .
+
+:BuildPart
+    a owl:Class ;
+    rdfs:subClassOf :MakeTarget ;
+    rdfs:label "Build Part" ;
+    rdfs:comment "An intended printable component/part tracked within a Project. print-lineage node type." .
+
+:PlannedBoard
+    a owl:Class ;
+    rdfs:subClassOf :PlanArtifact ;
+    rdfs:label "Planned Board" ;
+    rdfs:comment "One required, ordered plate to print for a BuildPart - a plan-time record of a PrintStep, satisfied at execution time by a Print. print-lineage node type." .
+
+:PrinterProject
+    a owl:Class ;
+    rdfs:subClassOf :PlanArtifact ;
+    rdfs:label "Printer Project" ;
+    rdfs:comment "Named set of print plates (legacy grouping concept, superseded by BuildPart/PlannedBoard for new work). print-lineage node type." .
+
+:SourceLink
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "Source Link" ;
+    rdfs:comment "Where a design was found (URL). print-lineage node type." .
+
+:CADFile
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "CAD File" ;
+    rdfs:comment "Source design file. print-lineage node type." .
+
+:SlicedFile
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "Sliced File" ;
+    rdfs:comment "Slicer master/project (.3mf, .chitubox, etc.). print-lineage node type." .
+
+:GCodeFile
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "G-code File" ;
+    rdfs:comment "Printer-ready output exported from a slicer master. print-lineage node type." .
+
+:DocFile
+    a owl:Class ;
+    rdfs:subClassOf :DigitalArtifact ;
+    rdfs:label "Doc File" ;
+    rdfs:comment "Assembly instructions, guides, datasheets. print-lineage node type. Instances with meta.doc_type indicating instructions/guides are also :InstructionArtifact." .
+
+:Print
+    a owl:Class ;
+    rdfs:subClassOf :PrintStep ;
+    rdfs:label "Print" ;
+    rdfs:comment "Record of an actual physical print attempt - the executed activity that may satisfy a PlannedBoard. print-lineage node type." .
+
+:FilamentSpool
+    a owl:Class ;
+    rdfs:subClassOf :Material ;
+    rdfs:label "Filament Spool" ;
+    rdfs:comment "A physical filament spool - an input Material to a Print. print-lineage node type." .
+
+#################################################################
+### 4. Domain-alignment layer - print-lineage edge types
+###
+### Named and grouped exactly as in docs/data-model.md's two
+### tables (lineage/derivation vs. organizational/planning).
+#################################################################
+
+### 4.1 Lineage / derivation edges
+
+:spawned
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation,
+        [ owl:inverseOf prov:wasDerivedFrom ] ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :SourceLink :PrinterProject ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( :CADFile :GCodeFile ) ] ;
+    rdfs:label "spawned" ;
+    rdfs:comment "SourceLink->CADFile or PrinterProject->GCodeFile: a downloaded source or printer project produced one or more files." .
+
+:derivedFromSource
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:domain :CADFile ;
+    rdfs:range :SourceLink ;
+    rdfs:label "derived from source" ;
+    rdfs:comment "CADFile->SourceLink: inverse-direction alternative to spawned (schema-level only; not currently created by the shipped UI)." .
+
+:slicedTo
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation ;
+    rdfs:domain :CADFile ;
+    rdfs:range :SlicedFile ;
+    rdfs:label "sliced to" ;
+    rdfs:comment "CADFile->SlicedFile: one or more CAD files feed a sliced project (many:many)." .
+
+:printerProjectPartOf
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation ;
+    rdfs:domain :SlicedFile ;
+    rdfs:range :PrinterProject ;
+    rdfs:label "part of printer project" ;
+    rdfs:comment "SlicedFile->PrinterProject ('PART_OF' edge): a slicer project belongs to a named print-plate grouping." .
+
+:exportedTo
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation,
+        [ owl:inverseOf prov:wasDerivedFrom ] ;
+    rdfs:domain :SlicedFile ;
+    rdfs:range :GCodeFile ;
+    rdfs:label "exported to" ;
+    rdfs:comment "SlicedFile->GCodeFile: a slicer master explicitly exported a printer-ready output. Canonical execution provenance." .
+
+:printedAs
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation,
+        [ owl:inverseOf prov:used ] ;
+    rdfs:domain :GCodeFile ;
+    rdfs:range :Print ;
+    rdfs:label "printed as" ;
+    rdfs:comment "GCodeFile->Print: a printer-ready output can have multiple physical print attempts. Canonical execution identity." .
+
+:usedSpool
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :lineageRelation, :hasInput ;
+    rdfs:domain :Print ;
+    rdfs:range :FilamentSpool ;
+    rdfs:label "used spool" ;
+    rdfs:comment "Print->FilamentSpool: which physical spool(s) were consumed (props.sequence orders multi-spool prints)." .
+
+### 4.2 Organizational / planning edges
+
+:includes
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation, :hasPlanStep ;
+    rdfs:domain :Project ;
+    rdfs:range :PrinterProject ;
+    rdfs:label "includes" ;
+    rdfs:comment "Project->PrinterProject: a project groups one or more named print-plate sets." .
+
+:references
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( :Project :BuildPart ) ] ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( :SourceLink :SlicedFile ) ] ;
+    rdfs:label "references" ;
+    rdfs:comment "Project->SourceLink (role: inspiration/base/remix) or BuildPart->SlicedFile (.3mf master attached to a part; informational, does not affect burndown)." .
+
+:documentedBy
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation ;
+    rdfs:range :DocFile ;
+    rdfs:label "documented by" ;
+    rdfs:comment "any node->DocFile: attaches guides/instructions to any node. Left without a declared domain since print-lineage allows this from any node type." .
+
+:realizedBy
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation ;
+    rdfs:domain :MakeTarget ;
+    rdfs:range :MakeProject ;
+    rdfs:label "realized by" ;
+    rdfs:comment "MakeTarget->MakeProject: an intended target is tracked within its organizational project. This maps the existing BuildPart->Project REALIZED_BY storage edge; it does not state that the project is the target's physical realization." .
+
+:requiresBoard
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation, :hasPlanStep ;
+    rdfs:domain :BuildPart ;
+    rdfs:range :PlannedBoard ;
+    rdfs:label "requires board" ;
+    rdfs:comment "BuildPart->PlannedBoard, ordered by props.sequence: a part's ordered list of required boards. Use :sequenceIndex on the PlannedBoard for the ordinal (this MVP attaches sequence to the plan step itself rather than reifying the edge)." .
+
+:specifiesOutput
+    a owl:ObjectProperty ;
+    rdfs:domain :PlanArtifact ;
+    rdfs:range :Artifact ;
+    rdfs:label "specifies output" ;
+    rdfs:comment "Planning-time analogue of hasOutput: identifies the artifact a plan requires as its output once executed." .
+
+:targets
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation, :specifiesOutput ;
+    rdfs:domain :PlannedBoard ;
+    rdfs:range :GCodeFile ;
+    rdfs:label "targets" ;
+    rdfs:comment "PlannedBoard->GCodeFile (1:1): the exact printer-ready output this planned board requires." .
+
+:printPartOfProject
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :organizationalRelation ;
+    rdfs:domain :Print ;
+    rdfs:range :Project ;
+    rdfs:label "part of project" ;
+    rdfs:comment "Print->Project ('PART_OF' edge): groups a logged print under the organizational project it was run for. Always created by the print-log save path (docs/workflows.md sections 5 and 6), including for prints with no planned board. Two caveats: (1) this edge is NOT yet listed in docs/data-model.md's edge tables - a known documentation gap rather than an ontology-only concept; (2) it is classified here as organizational because it expresses grouping rather than derivation, but the traversal allowlist in graph.py keys on edge type alone, so PART_OF edges from a Print ARE in fact followed by lineage traversal. Distinct from printerProjectPartOf, which is the SlicedFile->PrinterProject edge sharing the same storage edge type." .
+
+:satisfiesPlan
+    a owl:ObjectProperty ;
+    rdfs:domain :Print ;
+    rdfs:range :PlannedBoard ;
+    rdfs:label "attempts plan" ;
+    rdfs:comment "Print->PlannedBoard (at most one per Print): records the concrete application association between a Print attempt and the PlannedBoard against which it is evaluated. This relation alone does not prove successful plan fulfillment; success requires the result-sensitive, exact-target invariant represented by the derived completesPlan subproperty." .
+
+:completesPlan
+    a owl:ObjectProperty ;
+    rdfs:subPropertyOf :satisfiesPlan ;
+    owl:inverseOf :completedBy ;
+    rdfs:domain :Print ;
+    rdfs:range :PlannedBoard ;
+    rdfs:label "completes plan" ;
+    rdfs:comment "Derived Print->PlannedBoard relation emitted only when the Print has result 'success', is associated to the board through satisfiesPlan, and was printed from the exact GCodeFile targeted by that board. This relation is calculated at query time and is not persisted." .
+
+:completedBy
+    a owl:ObjectProperty ;
+    owl:inverseOf :completesPlan ;
+    rdfs:domain :PlannedBoard ;
+    rdfs:range :Print ;
+    rdfs:label "completed by" ;
+    rdfs:comment "Inverse of completesPlan: a PlannedBoard is completed by a qualifying successful Print using its exact target GCodeFile." .

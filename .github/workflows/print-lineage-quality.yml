@@ -1,0 +1,169 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# print-lineage-quality.yml
+#
+# Phase 0 — Baseline (report-only, non-blocking)
+# Quality-result steps use `continue-on-error: true` so findings do not block
+# PRs. Checkout, setup, dependency, and artifact failures remain blocking.
+#
+# Phase progression (edit this file to enable):
+#   Phase 1 (soft signal): raise interrogate fail-under to 70 while retaining
+#                          continue-on-error. Existing ci.yml remains the source
+#                          of truth for blocking Ruff and pytest checks.
+#   Phase 2 (hard gate): add a xenon step (see placeholder below) and set
+#                        it and interrogate to blocking; raise interrogate to 80.
+# ──────────────────────────────────────────────────────────────────────────────
+
+name: Print-Lineage Quality
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: ["main", "dev"]
+    paths:
+      - "tools/print-lineage/**"
+      - "tools/print-lineage/pyproject.toml"
+      - ".github/workflows/print-lineage-quality.yml"
+      - ".github/actions/setup-python-uv/**"
+  workflow_dispatch:   # allow manual runs for baseline analysis
+
+defaults:
+  run:
+    working-directory: tools/print-lineage
+
+jobs:
+  # ──────────────────────────────────────────────────────────────────────────
+  # 1. Lint — already hard-gated in ci.yml; included here for self-contained
+  #    quality view.  Phase 0: continue-on-error true.
+  # ──────────────────────────────────────────────────────────────────────────
+  lint:
+    name: Ruff lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python-uv
+      - name: Install dependencies
+        run: uv sync --group dev --locked
+      - name: Check formatting
+        # Blocking Ruff checks remain in ci.yml.
+        continue-on-error: true
+        run: uv run ruff format --check .
+      - name: Check linting
+        # Blocking Ruff checks remain in ci.yml.
+        continue-on-error: true
+        run: uv run ruff check .
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 2. Complexity reports (Radon)
+  #    Produces JSON + text reports uploaded as artifacts.
+  #    Phase 0: fully report-only.
+  # ──────────────────────────────────────────────────────────────────────────
+  complexity:
+    name: Complexity report (Radon)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python-uv
+      - name: Install dependencies
+        run: uv sync --group dev --locked
+
+      - name: Cyclomatic complexity — text report
+        continue-on-error: true
+        run: uv run radon cc src/lineage/ -a -s
+
+      - name: Cyclomatic complexity — JSON artifact
+        continue-on-error: true
+        run: uv run radon cc src/lineage/ -a -s -j > /tmp/radon-cc.json
+
+      - name: Maintainability index report
+        continue-on-error: true
+        run: uv run radon mi src/lineage/ -s
+
+      - name: Raw metrics report
+        continue-on-error: true
+        run: uv run radon raw src/lineage/ -s
+
+      # ── Phase 2 gate placeholder ───────────────────────────────────────────
+      # Uncomment and adjust thresholds to enable the Xenon hard gate.
+      # First add xenon to dev dependencies in pyproject.toml, then:
+      #
+      # - name: Xenon complexity gate
+      #   # Phase 2 hard gate
+      #   run: |
+      #     uv run xenon src/lineage/ \
+      #       --max-absolute B \
+      #       --max-modules A \
+      #       --max-average A
+      # ───────────────────────────────────────────────────────────────────────
+
+      - name: Upload complexity reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: complexity-reports
+          path: /tmp/radon-cc.json
+          if-no-files-found: error
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 3. Docstring coverage (interrogate)
+  #    Phase 0: fail-under=0 in pyproject.toml → always passes.
+  #    Phase 1: raise fail-under to 70 in pyproject.toml.
+  #    Phase 2: raise fail-under to 80 and set continue-on-error: false.
+  # ──────────────────────────────────────────────────────────────────────────
+  docstring-coverage:
+    name: Docstring coverage (interrogate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python-uv
+      - name: Install dependencies
+        run: uv sync --group dev --locked
+
+      - name: Run interrogate
+        continue-on-error: true   # Phase 2: remove to enforce 80%
+        run: uv run interrogate src/lineage/ -vv
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 4. Docstring style (pydocstyle)
+  #    Phase 0: report-only (continue-on-error: true).
+  # ──────────────────────────────────────────────────────────────────────────
+  docstring-style:
+    name: Docstring style (pydocstyle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python-uv
+      - name: Install dependencies
+        run: uv sync --group dev --locked
+
+      - name: Run pydocstyle
+        continue-on-error: true   # Report-only; enforcement is out of scope
+        run: uv run pydocstyle src/lineage/
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 5. Tests + coverage
+  #    Phase 0: continue-on-error true to keep gate non-blocking.
+  #    Blocking tests and coverage remain in ci.yml.
+  # ──────────────────────────────────────────────────────────────────────────
+  test:
+    name: Tests + coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-python-uv
+      - name: Install dependencies
+        run: uv sync --group dev --locked
+
+      - name: Run pytest
+        # Blocking pytest and coverage checks remain in ci.yml.
+        continue-on-error: true
+        run: uv run pytest --cov=src/lineage --cov-report=xml --cov-report=term-missing
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-coverage
+          path: tools/print-lineage/coverage.xml
+          if-no-files-found: error

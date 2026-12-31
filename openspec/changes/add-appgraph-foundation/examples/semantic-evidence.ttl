@@ -1,0 +1,232 @@
+#################################################################
+#  AppGraph worked example (it.3) — hand-written, NOT generated.
+#
+#  Traces print-lineage "Semantic Evidence for Agent Replies":
+#  requirement → scenarios → tests → code units → sequence diagram,
+#  plus actor/goal (D13) and change provenance.
+#
+#  Each block is marked [authored] or [derived] to show which facts
+#  would be committed vs. produced by an extractor (D4). In this
+#  file everything is written out so the whole trace can be read.
+#
+#  ag: is a placeholder namespace (see identifiers.md).
+#################################################################
+
+@prefix ag:   <https://appgraph.example/ns#> .
+@base <https://schemas.3dp-tracker.dev/appgraph/> .
+# Relative IRIs (<req/...>) are used instead of app: prefixed names because
+# Turtle prefixed names cannot contain unescaped "/" (finding F6).
+@prefix pp:   <https://schemas.3dp-tracker.dev/ontology/printing-process#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+### [derived: OpenSpec extractor] capability, requirement, scenarios
+
+<cap/print-lineage>
+    a ag:Capability ;
+    rdfs:label "print-lineage" ;
+    ag:source "openspec/specs/print-lineage/spec.md" .
+
+<req/print-lineage/semantic-evidence-for-agent-replies>
+    a ag:Requirement ;
+    rdfs:label "Semantic Evidence for Agent Replies" ;
+    ag:partOf <cap/print-lineage> ;
+    ag:status ag:Accepted ;
+    ag:introducedBy <change/add-ontology-grounded-agent> ;
+    ag:source "openspec/specs/print-lineage/spec.md#L1433" ;
+    ag:hasScenario
+        <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-is-additive-to-existing-sources> ,
+        <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-renders-with-the-correct-chat-reply> .
+
+<scn/print-lineage/semantic-evidence-for-agent-replies/evidence-is-additive-to-existing-sources>
+    a ag:Scenario ;
+    rdfs:label "Evidence is additive to existing sources" .
+
+<scn/print-lineage/semantic-evidence-for-agent-replies/evidence-renders-with-the-correct-chat-reply>
+    a ag:Scenario ;
+    rdfs:label "Evidence renders with the correct chat reply" .
+
+### [derived: OpenSpec extractor, archive] change provenance (Q5)
+
+<change/add-ontology-grounded-agent>
+    a ag:Change , prov:Activity ;
+    rdfs:label "add-ontology-grounded-agent" ;
+    ag:archivedOn "2026-10-22"^^xsd:date ;
+    ag:source "openspec/changes/archive/2026-10-22-add-ontology-grounded-agent/" .
+
+### [authored] who and why (D13)
+
+<actor/maker>
+    a ag:Actor ;
+    rdfs:label "Maker" ;
+    rdfs:comment "Person using the lineage app to plan and record prints." .
+
+<actor/api-client>
+    a ag:Actor ;
+    rdfs:label "API client" ;
+    rdfs:comment "Any program calling the print-lineage HTTP API." .
+
+<goal/trust-agent-answers>
+    a ag:Goal ;
+    rdfs:label "Understand why the Ask AI agent gave an answer" ;
+    ag:heldBy <actor/maker> .
+
+<goal/stable-api-contract>
+    a ag:Goal ;
+    rdfs:label "Existing API integrations keep working" ;
+    ag:heldBy <actor/api-client> .
+
+<req/print-lineage/semantic-evidence-for-agent-replies>
+    ag:serves <goal/trust-agent-answers> , <goal/stable-api-contract> .
+
+### [derived: test extractor, from inline tags] tests → scenarios
+
+<test/tools/print-lineage/tests/test_agent.py/test_agent_chat_parses_semantic_object_sources_and_evidence>
+    a ag:Test ;
+    ag:testKind ag:Integration ;            # from appgraph.toml path globs
+    ag:verifies <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-is-additive-to-existing-sources> ;
+    ag:source "tools/print-lineage/tests/test_agent.py#L1298" .
+
+<test/tools/print-lineage/tests/test_ontology_agent_uat.py/test_accepted_tool_payloads_remain_fixed_and_api_compatible>
+    a ag:Test ;
+    ag:testKind ag:UAT ;
+    ag:verifies <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-is-additive-to-existing-sources> ;
+    ag:source "tools/print-lineage/tests/test_ontology_agent_uat.py#L552" .
+
+<test/tools/print-lineage-ui/src/pages/Search.test.tsx/search-semantic-evidence/collapses-only-the-evidence-associated-with-the-selected-reply>
+    a ag:Test ;
+    ag:testKind ag:Unit ;
+    ag:verifies <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-renders-with-the-correct-chat-reply> ;
+    ag:source "tools/print-lineage-ui/src/pages/Search.test.tsx#L303" .
+
+<test/tools/print-lineage-ui/src/pages/Search.test.tsx/search-semantic-evidence/hides-evidence-by-default-then-reveals-its-label-kind-and-edge-details>
+    a ag:Test ;
+    ag:testKind ag:Unit ;
+    ag:exercises <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-renders-with-the-correct-chat-reply> ;
+    ag:source "tools/print-lineage-ui/src/pages/Search.test.tsx#L265" .
+
+### [derived: code extractor] code units and structure
+
+<code/tools/print-lineage/src/lineage/api.py>
+    a ag:SourceFile ;
+    ag:partOf <component/print-lineage-api> .
+
+<code/tools/print-lineage/src/lineage/api.py/ChatResponse>
+    a ag:CodeUnit ; ag:symbolKind ag:Class ;
+    ag:definedIn <code/tools/print-lineage/src/lineage/api.py> ;
+    ag:dependsOn <code/tools/print-lineage/src/lineage/semantic_contract.py/SemanticEvidence> .
+
+<code/tools/print-lineage/src/lineage/api.py/agent_chat>
+    a ag:CodeUnit ; ag:symbolKind ag:Function ;
+    ag:definedIn <code/tools/print-lineage/src/lineage/api.py> ;
+    ag:dependsOn
+        <code/tools/print-lineage/src/lineage/api.py/ChatResponse> ,
+        <code/tools/print-lineage/src/lineage/api.py/_tool_message_items> .
+
+<code/tools/print-lineage/src/lineage/api.py/_tool_message_items>
+    a ag:CodeUnit ; ag:symbolKind ag:Function ;
+    ag:definedIn <code/tools/print-lineage/src/lineage/api.py> .
+
+<code/tools/print-lineage/src/lineage/semantic_contract.py/SemanticEvidence>
+    a ag:CodeUnit ; ag:symbolKind ag:Class ;
+    ag:definedIn <code/tools/print-lineage/src/lineage/semantic_contract.py> .
+
+<code/tools/print-lineage-ui/src/pages/Search.tsx/EvidenceList>
+    a ag:CodeUnit ; ag:symbolKind ag:Function ;
+    ag:definedIn <code/tools/print-lineage-ui/src/pages/Search.tsx> ;
+    ag:partOf <component/ask-ai-ui> ;
+    ag:dependsOn <code/tools/print-lineage-ui/src/api/client.ts/SemanticEvidence> .
+
+<code/tools/print-lineage-ui/src/api/client.ts/SemanticEvidence>
+    a ag:CodeUnit ; ag:symbolKind ag:Type ;
+    ag:definedIn <code/tools/print-lineage-ui/src/api/client.ts> ;
+    # Cross-language contract: mirrors the Python model. Not extractable
+    # automatically; needs an authored link (see examples/README.md, F4).
+    ag:mirrors <code/tools/print-lineage/src/lineage/semantic_contract.py/SemanticEvidence> .
+
+### [derived: test extractor, imports/calls] tests → code (needed for impact)
+
+<test/tools/print-lineage/tests/test_agent.py/test_agent_chat_parses_semantic_object_sources_and_evidence>
+    ag:covers <code/tools/print-lineage/src/lineage/api.py/agent_chat> .
+
+<test/tools/print-lineage-ui/src/pages/Search.test.tsx/search-semantic-evidence/collapses-only-the-evidence-associated-with-the-selected-reply>
+    ag:covers <code/tools/print-lineage-ui/src/pages/Search.tsx/EvidenceList> .
+
+### [authored] components (repo-specific grouping)
+
+<component/print-lineage-api>
+    a ag:Component ; rdfs:label "print-lineage API" .
+
+<component/ask-ai-ui>
+    a ag:Component ; rdfs:label "Ask AI UI" .
+
+<component/semantic-tools>
+    a ag:Component ; rdfs:label "Fixed read-only semantic tools" .
+
+<code/tools/print-lineage/src/lineage/semantic_queries.py>
+    a ag:SourceFile ; ag:partOf <component/semantic-tools> .
+
+### [derived: Mermaid extractor] diagram, participants, messages
+
+<diagram/openspec/changes/archive/2026-10-22-add-ontology-grounded-agent/design.md/ontology-grounded-question-lifecycle>
+    a ag:SequenceDiagram ;
+    rdfs:label "Ontology-grounded question lifecycle" ;
+    ag:source "openspec/changes/archive/2026-10-22-add-ontology-grounded-agent/design.md#L168" ;
+    ag:hasParticipant
+        <diagram/ogql/User> , <diagram/ogql/UI> ,
+        <diagram/ogql/API> , <diagram/ogql/Tool> .
+    # (Agent, VKG, DB participants omitted for brevity.)
+    # NOTE: participant IRIs shortened to "ogql" for readability; the
+    # real scheme nests them under the full diagram IRI.
+
+<diagram/ogql/User> a ag:Participant ; ag:alias "User" .
+<diagram/ogql/UI>   a ag:Participant ; ag:alias "UI" .
+<diagram/ogql/API>  a ag:Participant ; ag:alias "API" .
+<diagram/ogql/Tool> a ag:Participant ; ag:alias "Tool" .
+
+<diagram/ogql/msg/14>
+    a ag:Message ;
+    ag:order 14 ;
+    ag:from <diagram/ogql/API> ; ag:to <diagram/ogql/UI> ;
+    rdfs:label "reply + sources + evidence" .
+
+<diagram/ogql/msg/15>
+    a ag:Message ;
+    ag:order 15 ;
+    ag:from <diagram/ogql/UI> ; ag:to <diagram/ogql/User> ;
+    rdfs:label "Render node sources and path evidence per reply" .
+
+### [authored] diagram bindings — the part only a person/agent can say
+
+<diagram/ogql/User> ag:bindsTo <actor/maker> .
+<diagram/ogql/UI>   ag:bindsTo <component/ask-ai-ui> .
+<diagram/ogql/API>  ag:bindsTo <code/tools/print-lineage/src/lineage/api.py/agent_chat> .
+<diagram/ogql/Tool> ag:bindsTo <component/semantic-tools> .
+
+<diagram/ogql/msg/14> ag:depicts
+    <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-is-additive-to-existing-sources> .
+<diagram/ogql/msg/15> ag:depicts
+    <scn/print-lineage/semantic-evidence-for-agent-replies/evidence-renders-with-the-correct-chat-reply> .
+
+#################################################################
+### Second, smaller fragment: domain binding (D3)
+### The requirement above is about the app's agent, not the
+### printing domain, so it has no good domain link (finding F2).
+### This one does.
+#################################################################
+
+<req/print-lineage/planned-board-completion-comes-from-successful-prints>
+    a ag:Requirement ;
+    rdfs:label "Planned Board Completion Comes From Successful Prints" ;
+    ag:partOf <cap/print-lineage> ;
+    ag:status ag:Accepted ;
+    ag:source "openspec/specs/print-lineage/spec.md#L1108" ;
+    # [authored] domain concepts this requirement is about
+    ag:aboutConcept pp:PlannedBoard , pp:Print , pp:Planned , pp:Completed ;
+    ag:hasScenario
+        <scn/print-lineage/planned-board-completion-comes-from-successful-prints/first-successful-print-completes-the-board> .
+
+<scn/print-lineage/planned-board-completion-comes-from-successful-prints/first-successful-print-completes-the-board>
+    a ag:Scenario ;
+    rdfs:label "First successful print completes the board" .

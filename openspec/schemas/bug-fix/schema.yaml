@@ -1,0 +1,58 @@
+name: bug-fix
+version: 1
+description: Lightweight workflow for behavior-restoring defects
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Reproducible defect report and restoration boundary
+    template: proposal.md
+    instruction: |
+      Document a behavior-restoring defect without inventing a new capability.
+
+      Retain concise conventional `## Why` and `## What Changes` sections for
+      archive compatibility. `## Why` is a 1-2 sentence defect summary and
+      `## What Changes` is a short restoration summary.
+
+      Also include:
+      - Observed Behavior: What currently happens.
+      - Expected Behavior: The existing intended behavior being restored.
+      - Reproduction: Deterministic steps or fixture conditions.
+      - Evidence: Existing spec, archived requirement, test, code path, or user
+        report establishing that this is a defect rather than a product change.
+      - Restoration Scope: The smallest behavior and code surface to correct.
+      - Regression Acceptance: Measurable outcomes that prove the defect stays fixed.
+      - Non-Goals: Adjacent behavior that will not change.
+      - Spec Impact: State "None" and explain why existing requirements are
+        unchanged. If requirements must change or are materially ambiguous,
+        stop and promote the work to the default spec-driven schema.
+
+      - Impact: Affected code, tests, APIs, data, or user flows.
+
+      Keep the report concise and implementation-neutral. Do not use this
+      schema for new capabilities, breaking changes, architecture changes, or
+      defects whose expected behavior requires a product decision.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Diagnosis, minimal fix, regression, validation, and delivery checklist
+    template: tasks.md
+    instruction: |
+      Create a numbered checkbox checklist that starts with "## 0. Start" and
+      task "0.1 Check out change and mark as in progress". Include sections
+      for reproducing/diagnosing the defect, implementing the smallest safe
+      correction, adding regression coverage, validating affected behavior,
+      and delivering through the repository worktree/PR workflow.
+
+      Every task must be independently verifiable. Do not add unrelated
+      refactoring or capability work.
+    requires:
+      - proposal
+apply:
+  requires:
+    - tasks
+  tracks: tasks.md
+  instruction: |
+    Confirm the evidence still reproduces on the implementation branch, apply
+    the smallest behavior-restoring fix, add regression coverage, and complete
+    repository validation and PR delivery. Promote to the spec-driven schema
+    instead of continuing if implementation requires changed requirements.

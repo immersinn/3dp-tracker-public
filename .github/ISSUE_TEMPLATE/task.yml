@@ -1,0 +1,30 @@
+name: Task
+description: Implementation task linked to an OpenSpec change
+title: "task: "
+labels: ["task"]
+body:
+  - type: input
+    id: change-id
+    attributes:
+      label: Change ID
+      description: OpenSpec change this task belongs to
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What needs to be done
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - pending
+        - in-progress
+        - complete
+        - blocked
+    validations:
+      required: true

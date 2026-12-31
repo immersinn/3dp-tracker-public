@@ -25,8 +25,8 @@ See the [workflows guide](docs/workflows.md) for examples and the
 The quickest way to run the application is with Docker and Docker Compose:
 
 ```bash
-git clone https://github.com/immersinn/3dp-tracker.git
-cd 3dp-tracker
+git clone https://github.com/immersinn/3dp-tracker-public.git
+cd 3dp-tracker-public
 cp tools/.env.example tools/.env
 cd tools
 docker compose up --build

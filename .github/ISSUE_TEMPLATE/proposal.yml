@@ -1,0 +1,32 @@
+name: OpenSpec Proposal
+description: Propose a new feature or architectural change
+title: "proposal: "
+labels: ["proposal"]
+body:
+  - type: input
+    id: change-id
+    attributes:
+      label: Change ID
+      description: Kebab-case, verb-led (e.g. add-gcode-parser)
+      placeholder: add-feature-name
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Problem or opportunity (1-2 sentences)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What Changes
+      description: Bullet list of changes; mark breaking changes
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Affected specs, code areas, open questions
